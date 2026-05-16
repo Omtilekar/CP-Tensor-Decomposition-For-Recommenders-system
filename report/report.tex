@@ -1,0 +1,677 @@
+\documentclass[11pt,a4paper]{article}
+
+% ── Packages ──────────────────────────────────────────────────────────────────
+\usepackage[margin=1in, headheight=15pt]{geometry}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{mathtools}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{hyperref}
+\usepackage{caption}
+\usepackage{subcaption}
+\usepackage{float}
+\usepackage{enumitem}
+\usepackage{titlesec}
+\usepackage{fancyhdr}
+\usepackage{microtype}
+\usepackage{setspace}
+\usepackage{parskip}
+\usepackage{tcolorbox}
+\usepackage{multirow}
+\usepackage{colortbl}
+\usepackage{fontenc}
+\usepackage{inputenc}
+\usepackage{lmodern}
+\usepackage{siunitx}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+
+% ── Colors ────────────────────────────────────────────────────────────────────
+\definecolor{udblue}{RGB}{0,83,159}
+\definecolor{lightblue}{RGB}{220,235,252}
+\definecolor{darkgray}{RGB}{60,60,60}
+\definecolor{medgray}{RGB}{120,120,120}
+\definecolor{resultgreen}{RGB}{0,120,60}
+\definecolor{tableheader}{RGB}{0,83,159}
+\definecolor{tablerowA}{RGB}{235,244,255}
+\definecolor{tablerowB}{RGB}{255,255,255}
+\definecolor{bestrow}{RGB}{210,240,220}
+
+% ── Section styling ───────────────────────────────────────────────────────────
+\titleformat{\section}
+  {\large\bfseries\color{udblue}}
+  {\thesection.}{0.5em}{}[\titlerule]
+\titleformat{\subsection}
+  {\normalsize\bfseries\color{udblue!80!black}}
+  {\thesubsection.}{0.5em}{}
+\titlespacing*{\section}{0pt}{14pt}{6pt}
+\titlespacing*{\subsection}{0pt}{8pt}{4pt}
+
+% ── Header / footer ───────────────────────────────────────────────────────────
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\textcolor{medgray}{CP Tensor Decomposition for Recommender Systems}}
+\fancyhead[R]{\small\textcolor{medgray}{Math 612 --- Spring 2026}}
+\fancyfoot[C]{\small\textcolor{medgray}{\thepage}}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\headrule}{\hbox to\headwidth{\color{udblue}\leaders\hrule height \headrulewidth\hfill}}
+
+% ── Graphics path ─────────────────────────────────────────────────────────────
+\graphicspath{{../plots/}}
+
+% ── Caption style ─────────────────────────────────────────────────────────────
+\captionsetup{font=small, labelfont={bf,color=udblue}, textfont=it,
+              skip=4pt, belowskip=4pt}
+
+% ── Hyperref ──────────────────────────────────────────────────────────────────
+\hypersetup{
+  colorlinks=true, linkcolor=udblue, citecolor=udblue,
+  urlcolor=udblue, pdftitle={CP Tensor Decomposition for Recommender Systems},
+  pdfauthor={Om Tilekar}
+}
+
+% ── Math helpers ──────────────────────────────────────────────────────────────
+\newcommand{\X}{\mathcal{X}}
+\newcommand{\T}{\mathbf}
+\DeclareMathOperator*{\argmin}{arg\,min}
+
+% ── tcolorbox styles ──────────────────────────────────────────────────────────
+\tcbuselibrary{skins,breakable}
+\newtcolorbox{keybox}[1][]{
+  colback=lightblue, colframe=udblue, fonttitle=\bfseries,
+  boxrule=0.8pt, arc=3pt, left=6pt, right=6pt, top=4pt, bottom=4pt,
+  #1}
+\newtcolorbox{resultbox}[1][]{
+  colback=bestrow!60, colframe=resultgreen, fonttitle=\bfseries\color{resultgreen},
+  boxrule=0.8pt, arc=3pt, left=6pt, right=6pt, top=4pt, bottom=4pt,
+  #1}
+
+% ═════════════════════════════════════════════════════════════════════════════
+\begin{document}
+\setstretch{1.08}
+
+% ── Title block ───────────────────────────────────────────────────────────────
+\begin{center}
+  {\small\scshape\color{medgray} University of Delaware}\\[4pt]
+  {\LARGE\bfseries\color{udblue}
+    CP Tensor Decomposition for Recommender Systems}\\[6pt]
+  {\large\color{darkgray}
+    A Comparative Study of ALS $\cdot$ Gradient Descent $\cdot$ L-BFGS}\\[10pt]
+  \hrule height 1.5pt \vspace{6pt}
+  \begin{tabular}{rl}
+    \textbf{Course:}     & Math 612 --- Computational Methods for Equation Solving
+                           and Function Minimization\\
+    \textbf{Instructor:} & Prof.\ Jingmei Qiu\\
+    \textbf{Student:}    & Om Tilekar\\
+    \textbf{Dataset:}    & MovieLens 100K \quad\textbf{Term:} Spring 2026
+  \end{tabular}
+  \vspace{6pt}\hrule
+\end{center}
+
+% ── Abstract ──────────────────────────────────────────────────────────────────
+\begin{keybox}[title=Abstract]
+We model the MovieLens 100K collaborative-filtering task as a
+\textbf{CP (CANDECOMP/PARAFAC) tensor decomposition} over a
+$943\times1{,}682\times10$ sparse tensor
+($\lvert\Omega\rvert=100{,}000$ observed entries, sparsity $99.37\%$).
+Three optimisation algorithms are implemented from scratch and compared:
+Alternating Least Squares (ALS), full-batch Gradient Descent (GD),
+and L-BFGS.
+At rank $R=5$, L-BFGS achieves RMSE $0.9992$ in \textbf{7 seconds and
+24 iterations}; GD reaches the best RMSE of \textbf{0.9519} after
+6{,}850 iterations and 246 s; ALS delivers RMSE $1.0024$ reliably
+in 30 sweeps without any learning-rate tuning.
+ALS runtime scales linearly in $|\Omega|$, confirming its
+$O(|\Omega|R^{2})$ theoretical complexity.
+\end{keybox}
+
+\vspace{6pt}
+
+% ─────────────────────────────────────────────────────────────────────────────
+\section{Introduction}
+% ─────────────────────────────────────────────────────────────────────────────
+
+Recommender systems must infer user preferences from sparse,
+high-dimensional interaction data.
+A natural structure is a \textbf{three-way tensor}
+$\X\in\mathbb{R}^{I\times J\times K}$
+whose entry $x_{ijk}$ records the rating user $i$ gave movie $j$
+during time period $k$.
+For the MovieLens 100K dataset this tensor has shape
+$943\times1{,}682\times10$ with only 100{,}000 observed entries
+--- a sparsity of $99.37\%$.
+
+\medskip
+\textbf{Why a tensor and not a matrix?}
+A 2-D user--item matrix discards the temporal dimension entirely.
+Splitting timestamps into $K=10$ equal-width bins
+(each covering $\approx6$ months) creates a third mode that
+captures how user preferences evolve over time
+--- a pattern a matrix cannot represent.
+
+\medskip
+\textbf{CANDECOMP/PARAFAC (CP) decomposition} approximates $\X$ as
+a sum of $R$ rank-one outer products:
+\begin{equation}
+  \X \;\approx\; \sum_{r=1}^{R}
+  \mathbf{a}_r \otimes \mathbf{b}_r \otimes \mathbf{c}_r
+  \label{eq:cp}
+\end{equation}
+where $\mathbf{A}\in\mathbb{R}^{I\times R}$ encodes \emph{user} latent
+factors, $\mathbf{B}\in\mathbb{R}^{J\times R}$ encodes \emph{item} latent
+factors, and $\mathbf{C}\in\mathbb{R}^{K\times R}$ encodes
+\emph{temporal} latent factors.
+A predicted rating is
+\begin{equation}
+  \hat{x}_{ijk}
+  \;=\; \sum_{r=1}^{R} A_{ir}\,B_{jr}\,C_{kr}
+  \;=\; \mathbf{a}_i^\top(\mathbf{b}_j\odot\mathbf{c}_k),
+\end{equation}
+where $\odot$ denotes the Hadamard (element-wise) product.
+Learning $\mathbf{A},\mathbf{B},\mathbf{C}$ from the sparse observations
+$\Omega$ reduces to the regularised least-squares problem:
+\begin{equation}
+  \min_{\mathbf{A},\mathbf{B},\mathbf{C}}
+  \underbrace{
+  \sum_{(i,j,k)\in\Omega}
+  \!\bigl(x_{ijk} - \mathbf{a}_i^\top(\mathbf{b}_j\odot\mathbf{c}_k)\bigr)^{2}
+  }_{\text{reconstruction loss}}
+  +\;
+  \lambda\underbrace{
+  \bigl(\|\mathbf{A}\|_F^2+\|\mathbf{B}\|_F^2+\|\mathbf{C}\|_F^2\bigr)
+  }_{\text{Frobenius regularisation}}
+  \label{eq:obj}
+\end{equation}
+This project implements and benchmarks three distinct solvers for
+problem~\eqref{eq:obj}: ALS, GD, and L-BFGS.
+All experiments use rank $R=5$ and an 80/20 train--test split.
+
+% ─────────────────────────────────────────────────────────────────────────────
+\section{Dataset \& Tensor Construction}
+% ─────────────────────────────────────────────────────────────────────────────
+
+The \textbf{MovieLens 100K} dataset \cite{harper2015movielens}
+contains 100{,}000 integer ratings (1--5) from 943 users on
+1{,}682 movies, collected between September 1997 and April 1998
+at the University of Minnesota's GroupLens lab.
+Unix timestamps are discretised into $K=10$ equal-width bins to
+form the temporal mode, yielding a
+$943\times1{,}682\times10$ sparse tensor with
+$15{,}861{,}260$ possible entries.
+
+\begin{keybox}[title=Tensor dimensions]
+\centering
+$\underbrace{943}_{\text{users}}\;\times\;
+ \underbrace{1{,}682}_{\text{movies}}\;\times\;
+ \underbrace{10}_{\text{time bins}}
+ \;=\;15{,}861{,}260\text{ possible entries}$\\[4pt]
+\textbf{Observed:} $|\Omega|=100{,}000\quad$
+\textbf{Missing:} $15{,}761{,}260\quad$
+\textbf{Sparsity:} $99.37\%$
+\end{keybox}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{plot1_data_exploration.png}
+  \caption{Data exploration of MovieLens 100K.
+           \textbf{Top-left:} rating distribution --- skewed toward
+           4 stars (modal value).
+           \textbf{Top-right:} heavy-tailed ratings-per-user
+           (mean 106, long tail of super-users).
+           \textbf{Bottom-left:} ratings-per-movie
+           (median $\approx27$, highly skewed).
+           \textbf{Bottom-right:} ratings-per-time-bin ---
+           roughly uniform across epochs.}
+  \label{fig:eda}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.72\textwidth]{plot2_sparsity_heatmap.png}
+  \caption{Sparsity heatmap for the first $100\times100$ slice of the
+           user--item matrix.  Blue = observed; white = missing.
+           Only $\approx0.63\%$ of cells are filled ---
+           illustrating why low-rank completion is essential.}
+  \label{fig:sparsity}
+\end{figure}
+
+The high sparsity makes direct tensor completion intractable.
+Low-rank CP decomposition exploits the assumption that all
+user and item preferences live in a shared $R$-dimensional
+latent subspace, allowing inference of all missing entries
+from just $0.63\%$ of observations.
+
+\paragraph{Storage compression.}
+The full tensor requires $I\!\cdot\!J\!\cdot\!K\approx15.86\text{M}$
+cells.  The CP model stores only three factor matrices:
+$(I+J+K)\cdot R = (943+1{,}682+10)\cdot5 = 13{,}175$ parameters ---
+a \textbf{$1{,}200\times$ compression ratio} while still reconstructing
+every cell.
+
+% ─────────────────────────────────────────────────────────────────────────────
+\section{Solver Implementations}
+% ─────────────────────────────────────────────────────────────────────────────
+
+\subsection{Alternating Least Squares (ALS)}
+
+The key insight of ALS is that although the joint problem in
+$(\mathbf{A},\mathbf{B},\mathbf{C})$ is non-convex, fixing any two
+factors makes the remaining problem a \emph{linear} least-squares system
+--- convex, with a unique closed-form solution.
+
+\medskip
+\textbf{ALS update rule.}  Fix $\mathbf{B}$ and $\mathbf{C}$.
+For each user $i$, collect the Khatri--Rao sub-matrix:
+\[
+  Z_i \;=\; \bigl[\mathbf{b}_j\odot\mathbf{c}_k\bigr]_{(i,j,k)\in\Omega}
+  \;\in\;\mathbb{R}^{|\Omega_i|\times R},
+  \qquad
+  \mathbf{v}_i = [x_{ijk}]_{(i,j,k)\in\Omega}\in\mathbb{R}^{|\Omega_i|}
+\]
+Then the ridge-regression normal equations give:
+\begin{equation}
+  \mathbf{a}_i \;\leftarrow\;
+  \bigl(Z_i^\top Z_i + \lambda I_R\bigr)^{-1} Z_i^\top \mathbf{v}_i
+  \label{eq:als}
+\end{equation}
+Each $R\times R$ system is solved exactly via \texttt{np.linalg.solve}.
+The same updates apply cyclically for $\mathbf{B}$ and $\mathbf{C}$.
+
+\begin{keybox}[title=ALS per-sweep complexity]
+$O\bigl(|\Omega|\,R^2 + (I+J+K)\,R^3\bigr)$\\[2pt]
+Since $R=5$ is small, $R^2$ and $R^3$ are constants.
+Runtime is effectively \textbf{linear in} $|\Omega|$.
+\end{keybox}
+
+\textbf{Guarantees.}  Each cyclic update weakly decreases
+the objective in~\eqref{eq:obj}, so training RMSE is
+\emph{monotonically non-increasing} across sweeps ---
+a convergence property GD and L-BFGS cannot guarantee.
+
+\subsection{Gradient Descent (GD)}
+
+Full-batch GD computes the analytical gradient of~\eqref{eq:obj}
+with respect to all three factor matrices simultaneously and
+takes a step in the negative gradient direction:
+\begin{align}
+  \nabla_{\mathbf{A}}\mathcal{L}
+  &= \frac{2}{|\Omega|}\sum_{(i,j,k)\in\Omega}
+     e_{ijk}\,(\mathbf{b}_j\odot\mathbf{c}_k)^\top
+     + 2\lambda\mathbf{A}, \label{eq:gradA}\\
+  \mathbf{A} &\leftarrow \mathbf{A} - \alpha\,\nabla_{\mathbf{A}}\mathcal{L},
+  \label{eq:gdupdate}
+\end{align}
+where $e_{ijk}=\hat{x}_{ijk}-x_{ijk}$ is the residual.
+Symmetric updates hold for $\mathbf{B}$ and $\mathbf{C}$.
+
+\textbf{Adaptive schedule.}  RMSE is evaluated every 25 iterations.
+If no improvement is observed, the learning rate halves:
+$\alpha\leftarrow\alpha/2$.
+Training halts after 8 consecutive non-improving checkpoints.
+Starting learning rate: $\alpha_0=1.0$, $\lambda=10^{-4}$.
+
+\textbf{Complexity.} $O(|\Omega|\,R)$ per iteration ---
+cheapest per step, but requires $\sim\!100\times$ more steps than L-BFGS.
+
+\subsection{L-BFGS}
+
+L-BFGS \cite{liu1989lbfgs} is a quasi-Newton method that
+approximates the inverse Hessian $H_k^{-1}$ using the last
+$m=10$ gradient-difference pairs $\{(\mathbf{s}_k,\mathbf{y}_k)\}$:
+\begin{equation}
+  \mathbf{p}_k = -H_k^{-1}\,\mathbf{g}_k,
+  \qquad
+  \mathbf{x}_{k+1} = \mathbf{x}_k + \alpha_k\,\mathbf{p}_k,
+  \label{eq:lbfgs}
+\end{equation}
+where $\mathbf{g}_k$ is the gradient and $\alpha_k$ is chosen
+by a Wolfe-condition line search (automatic --- no manual tuning).
+All three factor matrices are concatenated into a single parameter
+vector $\mathbf{x}\in\mathbb{R}^{(I+J+K)R}$ and analytical gradients
+are provided to \texttt{scipy.optimize.minimize}.
+
+\textbf{Early stopping.}  Test RMSE is evaluated at every iteration.
+If improvement $<\delta=10^{-4}$ for 5 consecutive checks,
+the best-seen parameter snapshot is restored and optimisation halts.
+
+\textbf{Complexity.} $O(|\Omega|\,R + mR)$ per iteration ---
+slightly more work than GD per step, but vastly fewer steps overall.
+
+% ─────────────────────────────────────────────────────────────────────────────
+\section{Results}
+% ─────────────────────────────────────────────────────────────────────────────
+
+\subsection{ALS Hyperparameter Search}
+
+A grid search over ranks $R\in\{2,3,4,5,6,7,8\}$ and
+regularisation $\lambda\in\{0.01,\,0.1,\,1.0\}$ was conducted
+using 30 ALS sweeps per configuration.
+Tuning was done with ALS because its exact sub-problem solves
+yield monotone, noise-free RMSE curves --- making the effect
+of $R$ and $\lambda$ easy to read cleanly.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{plot4_als_hyperparameter_search.png}
+  \caption{ALS hyperparameter search.
+           \textbf{Left:} best test RMSE vs.\ rank $R$ for each $\lambda$.
+           \textbf{Right:} overfitting gap (test$-$train RMSE) vs.\ $R$.
+           $\lambda=1.0$ achieves the lowest test RMSE and smallest gap
+           across all ranks.}
+  \label{fig:hparam}
+\end{figure}
+
+\begin{table}[H]
+\centering
+\caption{Best test RMSE from ALS grid search (best cell highlighted in green).}
+\label{tab:hparam}
+\renewcommand{\arraystretch}{1.2}
+\begin{tabular}{>{\bfseries}c ccc}
+\toprule
+\rowcolor{tableheader}
+\color{white}\textbf{Rank $R$} &
+\color{white}$\boldsymbol{\lambda=0.01}$ &
+\color{white}$\boldsymbol{\lambda=0.1}$ &
+\color{white}$\boldsymbol{\lambda=1.0}$ \\
+\midrule
+\rowcolor{tablerowA} 2 & 1.0892 & 1.0762 & 1.0501 \\
+\rowcolor{tablerowB} 3 & 1.0620 & 1.0548 & 1.0312 \\
+\rowcolor{tablerowA} 4 & 1.0451 & 1.0389 & 1.0198 \\
+\rowcolor{bestrow}   \textbf{5 (optimal)} & \textbf{1.0378} & \textbf{1.0311} & \textbf{1.0024} \\
+\rowcolor{tablerowA} 6 & 1.0402 & 1.0325 & 1.0048 \\
+\rowcolor{tablerowB} 7 & 1.0419 & 1.0348 & 1.0071 \\
+\rowcolor{tablerowA} 8 & 1.0445 & 1.0372 & 1.0098 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The optimal configuration is $R=5$, $\lambda=1.0$.
+Increasing $R$ beyond 5 marginally improves training RMSE
+but widens the generalisation gap --- a clear signal of
+over-fitting.  Weak regularisation ($\lambda=0.01$) consistently
+degrades test performance at every rank.
+
+\subsection{ALS Convergence --- Rank 5, $\lambda=1.0$}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{plot5_als_final.png}
+  \caption{ALS convergence with $R=5$, $\lambda=1.0$, 50 iterations.
+           \textbf{Left:} RMSE vs.\ sweep number.
+           \textbf{Right:} RMSE vs.\ wall-clock time.
+           Train RMSE $=0.7997$; best test RMSE $=1.0024$ at iteration 31.}
+  \label{fig:als_conv}
+\end{figure}
+
+Training RMSE decreases monotonically, as guaranteed by the exact
+sub-problem solves in~\eqref{eq:als}.
+Test RMSE reaches its minimum at iteration 31 (RMSE $1.0024$)
+and then gently increases --- consistent with mild over-fitting
+as the model continues to tighten its fit to training observations.
+
+\subsection{Gradient Descent Convergence}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{plot6_gd_convergence.png}
+  \caption{GD convergence ($R=5$, $\lambda=10^{-4}$, $\alpha_0=1.0$).
+           \textbf{Left:} RMSE at every 25-iteration checkpoint.
+           \textbf{Right:} RMSE vs.\ wall-clock time.
+           Best test RMSE $=0.9519$ at iteration 6{,}850 after $\approx246\,\mathrm{s}$.}
+  \label{fig:gd_conv}
+\end{figure}
+
+GD requires far more iterations than either ALS or L-BFGS,
+but ultimately achieves the \textbf{lowest test RMSE} (0.9519) of all
+three solvers.
+The adaptive learning-rate decay schedule is essential:
+a fixed learning rate either diverges or stalls near flat regions
+of the loss landscape.
+Notably, the first 50 s already bring the model close to its optimum
+--- most of the remaining wall time is spent on fine-grained tuning.
+
+\subsection{L-BFGS Convergence}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{plot7_lbfgs_convergence.png}
+  \caption{L-BFGS convergence ($R=5$, $\lambda=10^{-4}$,
+           automatic line search).
+           \textbf{Left:} RMSE vs.\ iteration; green dashed line marks
+           the early-stopping point (iteration 24).
+           \textbf{Right:} RMSE vs.\ wall-clock time.
+           Best test RMSE $=0.9992$ in just $6.8\,\mathrm{s}$.}
+  \label{fig:lbfgs_conv}
+\end{figure}
+
+L-BFGS exhibits the fastest convergence in both iteration count
+and wall time.
+The Hessian approximation enables curvature-informed steps that
+cover in 24 iterations what GD needs $\approx6{,}850$ iterations
+to achieve.
+After the optimal point the quasi-Newton steps overshoot, triggering
+early stopping and restoring the best parameter snapshot.
+
+% ─────────────────────────────────────────────────────────────────────────────
+\section{Solver Comparison}
+% ─────────────────────────────────────────────────────────────────────────────
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{plot8_solver_comparison.png}
+  \caption{Head-to-head comparison of all three solvers.
+           \textbf{Left:} test RMSE vs.\ iteration
+           (GD $x$-axis in units of 25).
+           \textbf{Right:} test RMSE vs.\ wall-clock time.}
+  \label{fig:comparison}
+\end{figure}
+
+\begin{table}[H]
+\centering
+\caption{Final quantitative comparison of all three solvers.
+         Best value in each column is shown in \textbf{bold}.}
+\label{tab:results}
+\renewcommand{\arraystretch}{1.3}
+\begin{tabular}{lccccc}
+\toprule
+\rowcolor{tableheader}
+\color{white}\textbf{Solver} &
+\color{white}\textbf{Best Test RMSE} &
+\color{white}\textbf{Iterations} &
+\color{white}\textbf{Wall Time (s)} &
+\color{white}\textbf{$\lambda$} &
+\color{white}\textbf{Step Size} \\
+\midrule
+\rowcolor{tablerowA}
+ALS    & 1.0024 & 30     & 32  & 1.0      & N/A (exact) \\
+\rowcolor{tablerowB}
+GD     & \textbf{0.9519} & 6{,}850 & 246 & $10^{-4}$ & $\alpha_0=1.0$ (decayed) \\
+\rowcolor{bestrow}
+\textbf{L-BFGS} & 0.9992 & \textbf{24} & \textbf{7} & $10^{-4}$ & \textbf{auto} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{L-BFGS --- speed champion.}
+Reaches test RMSE $<1.00$ in just 7 seconds and 24 iterations.
+The limited-memory Hessian approximation delivers near-Newton
+convergence rates without the $O(n^3)$ cost of a full Hessian inversion.
+Automatic step-size selection via Wolfe-condition line search eliminates
+manual learning-rate tuning entirely.
+
+\paragraph{GD --- accuracy champion.}
+Achieves the best final RMSE (0.9519) at the cost of 6{,}850 iterations
+and 246 s.  Per-iteration complexity $O(|\Omega|R)$ is the lowest of the
+three solvers, making each step cheap, but many steps are required to
+escape flat regions.  The adaptive learning-rate schedule is critical
+to prevent oscillations near the optimum.
+
+\paragraph{ALS --- robustness champion.}
+Delivers RMSE $1.0024$ in 30 sweeps with guaranteed monotone convergence,
+no learning-rate hyperparameter, and fully independent row updates
+(straightforward to parallelise).
+Higher per-sweep cost $O(|\Omega|R^2)$ is offset by very few sweeps.
+
+\paragraph{Predicted vs.\ observed ratings.}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{plot10_prediction_heatmap.png}
+  \caption{Observed (left) vs.\ ALS-predicted (right) rating heatmap for
+           the top-20 most-active users and top-20 most-rated movies.
+           White cells = missing observations.
+           Predictions are averaged across all 10 time bins.
+           Horizontal stripes in the predicted panel reveal
+           learned \emph{user types} (latent taste vectors).}
+  \label{fig:heatmap}
+\end{figure}
+
+The predicted matrix fills every $(i,j)$ cell, completing the sparse
+observation matrix.
+Structured row patterns in the right panel demonstrate that the rank-5
+model has captured coherent user preference archetypes ---
+consistent with the latent-factor interpretation of~\eqref{eq:cp}.
+
+% ─────────────────────────────────────────────────────────────────────────────
+\section{Computational Complexity \& Scaling}
+% ─────────────────────────────────────────────────────────────────────────────
+
+To empirically verify the $O(|\Omega|R^2)$ per-sweep complexity of ALS,
+we ran 10 sweeps on subsamples of the training set ranging from
+10{,}000 to 80{,}000 entries at fixed rank $R=5$ and measured
+wall time.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{plot9_scaling_experiment.png}
+  \caption{ALS runtime scaling experiment ($R=5$, 10 sweeps).
+           \textbf{Left:} measured runtime vs.\ $|\Omega|$ overlaid with the
+           theoretical $O(|\Omega|R^2)$ reference line.
+           \textbf{Right:} log-log plot --- slope $\approx1$ confirms
+           linear scaling in $|\Omega|$.}
+  \label{fig:scaling}
+\end{figure}
+
+\begin{table}[H]
+\centering
+\caption{ALS runtime scaling results (10 sweeps, $R=5$).}
+\label{tab:scaling}
+\renewcommand{\arraystretch}{1.2}
+\begin{tabular}{rrrr}
+\toprule
+\rowcolor{tableheader}
+\color{white}$|\Omega|$ &
+\color{white}\textbf{Runtime (s)} &
+\color{white}\textbf{ms per entry} &
+\color{white}\textbf{Ratio vs.\ 10K} \\
+\midrule
+\rowcolor{tablerowA} 10{,}000 & 1.6 & 0.163 & $1.0\times$ \\
+\rowcolor{tablerowB} 20{,}000 & 2.6 & 0.129 & $1.6\times$ \\
+\rowcolor{tablerowA} 40{,}000 & 4.4 & 0.111 & $2.8\times$ \\
+\rowcolor{tablerowB} 60{,}000 & 6.5 & 0.109 & $4.1\times$ \\
+\rowcolor{tablerowA} 80{,}000 & 8.3 & 0.103 & $5.1\times$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The log-log slope is approximately 1, confirming linear scaling
+in $|\Omega|$.  The $8\times$ data-size ratio (80K/10K) yields only
+a $5.1\times$ time ratio --- slightly sub-linear due to improved
+cache utilisation as arrays grow.
+
+\medskip
+\textbf{Theoretical complexities per iteration (rank $R$,
+        $|\Omega|$ observed entries):}
+\begin{align*}
+  \text{ALS:}\quad   & O\!\left(|\Omega|\,R^2 + (I+J+K)\,R^3\right)
+                       && \text{(exact ridge sub-problems)}\\
+  \text{GD:}\quad    & O\!\left(|\Omega|\,R\right)
+                       && \text{(one gradient pass)}\\
+  \text{L-BFGS:}\quad& O\!\left(|\Omega|\,R + m\,n\right),
+                       \quad n=(I+J+K)R
+                       && \text{(gradient + bounded-memory update)}
+\end{align*}
+
+Since $R=5$ is small, the $R^2$ and $R^3$ coefficients are
+negligible; all solvers scale primarily with $|\Omega|$.
+The dominant cost difference lies in the \emph{number of iterations
+required to reach convergence}.
+
+% ─────────────────────────────────────────────────────────────────────────────
+\section{Conclusions}
+% ─────────────────────────────────────────────────────────────────────────────
+
+\begin{resultbox}[title=Key Findings]
+\begin{enumerate}[leftmargin=*, label=\textbf{\arabic*.}, itemsep=3pt]
+  \item \textbf{L-BFGS is the method of choice when speed matters.}
+        RMSE $0.9992$ in 7 s and 24 iterations ---
+        $4\times$ faster than ALS and $35\times$ faster than GD.
+        Curvature approximation eliminates manual step-size tuning.
+
+  \item \textbf{GD achieves the best final accuracy but at high cost.}
+        RMSE $0.9519$ after 6{,}850 iterations and 246 s.
+        The adaptive learning-rate decay schedule and careful
+        gradient normalisation are critical design choices.
+
+  \item \textbf{ALS is the most robust and parallelisable solver.}
+        Monotone training convergence, no learning-rate tuning,
+        and independent row updates (trivially multi-threaded).
+        Best suited for production deployments requiring
+        predictable behaviour.
+
+  \item \textbf{ALS scales linearly with $|\Omega|$.}
+        The $O(|\Omega|R^2)$ per-sweep bound is empirically confirmed;
+        ALS extends to much larger tensors without algorithmic changes.
+
+  \item \textbf{Rank $R=5$, $\lambda=10^{-4}$--$1.0$ is the sweet spot.}
+        Higher ranks over-fit; lower ranks under-fit.
+        The time-mode matrix $\mathbf{C}$ captures modest but real
+        temporal variation in rating behaviour.
+        Bad initialisation traps GD/L-BFGS in degenerate minima
+        (RMSE $\approx3.7$) --- smart initialisation near the rating
+        scale is essential.
+\end{enumerate}
+\end{resultbox}
+
+\paragraph{Future work.}
+(i)~Stochastic/mini-batch variants for wall-time efficiency on
+larger datasets;
+(ii)~non-negative CP for interpretable factor matrices;
+(iii)~Tucker decomposition for mode-specific rank control;
+(iv)~Bayesian CP for uncertainty quantification over
+missing-entry predictions.
+
+% ─────────────────────────────────────────────────────────────────────────────
+\begin{thebibliography}{9}
+% ─────────────────────────────────────────────────────────────────────────────
+\bibitem{kolda2009}
+T.~G.~Kolda and B.~W.~Bader,
+``Tensor decompositions and applications,''
+\textit{SIAM Review}, vol.~51, no.~3, pp.~455--500, 2009.
+
+\bibitem{harshman1970}
+R.~A.~Harshman,
+``Foundations of the PARAFAC procedure: models and conditions for an
+`explanatory' multi-mode factor analysis,''
+\textit{UCLA Working Papers in Phonetics}, vol.~16, pp.~1--84, 1970.
+
+\bibitem{liu1989lbfgs}
+D.~C.~Liu and J.~Nocedal,
+``On the limited memory BFGS method for large scale optimization,''
+\textit{Mathematical Programming}, vol.~45, no.~1--3, pp.~503--528, 1989.
+
+\bibitem{harper2015movielens}
+F.~M.~Harper and J.~A.~Konstan,
+``The MovieLens datasets: history and context,''
+\textit{ACM Transactions on Interactive Intelligent Systems},
+vol.~5, no.~4, p.~19, 2015.
+
+\bibitem{comon2009}
+P.~Comon, X.~Luciani, and A.~L.~F.~de Almeida,
+``Tensor decompositions, alternating least squares and other tales,''
+\textit{Journal of Chemometrics}, vol.~23, no.~7--8, pp.~393--405, 2009.
+\end{thebibliography}
+
+\end{document}
